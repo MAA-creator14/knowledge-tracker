@@ -10,7 +10,8 @@ export default function NewTopicPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   
   const handleSuccess = () => {
-    router.push('/topics')
+    // Use replace to avoid back button issues, then refresh
+    router.replace('/topics')
     router.refresh()
   }
   

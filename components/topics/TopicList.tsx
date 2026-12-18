@@ -1,6 +1,7 @@
 'use client'
-console.log(TopicList)
-import { useState, useEffect } from 'react'
+
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import type { TopicWithRelations } from '@/lib/types/database'
 import TopicCard from './TopicCard'
 
@@ -9,21 +10,15 @@ interface TopicListProps {
 }
 
 export default function TopicList({ initialTopics = [] }: TopicListProps) {
-  console.log('a')
+  const router = useRouter()
   const [topics, setTopics] = useState<TopicWithRelations[]>(initialTopics)
-  const [isLoading, setIsLoading] = useState(!initialTopics.length)
+  const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string>('')
   const [sortBy, setSortBy] = useState<string>('updatedAt')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   
-  useEffect(() => {
-    if (!initialTopics.length) {
-      fetchTopics()
-    }
-  }, [categoryFilter, sortBy, sortOrder])
-  
-  const fetchTopics = async () => {
+  const fetchTopics = useCallback(async () => {
     setIsLoading(true)
     setError(null)
     
@@ -43,7 +38,17 @@ export default function TopicList({ initialTopics = [] }: TopicListProps) {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [categoryFilter, sortBy, sortOrder])
+  
+  // Fetch topics on mount and when filters change
+  useEffect(() => {
+    fetchTopics()
+  }, [fetchTopics])
+  
+  // Sync with initialTopics when they change (e.g., after server refresh)
+  useEffect(() => {
+    setTopics(initialTopics)
+  }, [initialTopics])
   
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this topic?')) return
@@ -55,7 +60,8 @@ export default function TopicList({ initialTopics = [] }: TopicListProps) {
       
       if (!response.ok) throw new Error('Failed to delete topic')
       
-      setTopics(topics.filter(t => t.id !== id))
+      // Refetch topics after deletion
+      await fetchTopics()
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to delete topic')
     }
@@ -63,8 +69,7 @@ export default function TopicList({ initialTopics = [] }: TopicListProps) {
   
   const categories = Array.from(new Set(topics.map(t => t.category).filter(Boolean))) as string[]
   
-  if (isLoading) {
-    console.log('weareloading')
+  if (isLoading && topics.length === 0) {
     return (
       <div className="text-center py-12">
         <p className="text-gray-500 dark:text-gray-400">Loading topics...</p>
@@ -73,7 +78,6 @@ export default function TopicList({ initialTopics = [] }: TopicListProps) {
   }
   
   if (error) {
-    console.log('wehaveanerror')
     return (
       <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-3 rounded">
         {error}
@@ -81,15 +85,13 @@ export default function TopicList({ initialTopics = [] }: TopicListProps) {
     )
   }
   
-  if (topics.length === 0) {
-    console.log('b')
+  if (topics.length === 0 && !isLoading) {
     return (
       <div className="bg-white dark:bg-gray-900 rounded-lg shadow p-6 text-center">
         <p className="text-gray-500 dark:text-gray-400">No topics yet. Create your first topic to get started!</p>
       </div>
     )
   }
-  console.log('executeall')
   
   return (
     <div className="space-y-4">
